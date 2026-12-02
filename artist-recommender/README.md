@@ -149,7 +149,11 @@ most like them, and lesser-known "hidden gems" nearby.
 strength and list length, plus **Import from ListenBrainz** (fills your likes
 from your ListenBrainz top artists, if you have an account).
 
-The colours come from `.streamlit/config.toml`; edit it to change the theme.
+**Look:** at the top of the sidebar, choose **Vaporwave** (neon sunset,
+pixel fonts, CRT scanlines), **Terminal** (green phosphor screen) or
+**Plain**. Your choice is remembered. The retro looks are defined in
+`src/theme.py`, so you can tweak their colours there. The pixel fonts load
+from Google Fonts; offline, a plain monospace font is used instead.
 
 ## 6. Check how good the model is (optional)
 
@@ -203,6 +207,7 @@ On the demo data: `python eval/evaluate.py --demo`
 | `src/features.py` | Discovery modes, steering, filters, identity card, journeys, taste map |
 | `src/sources/listenbrainz.py` | ListenBrainz API: tags, links, popularity, import |
 | `app.py` | The browser interface |
+| `src/theme.py` | The Vaporwave and Terminal looks |
 | `eval/evaluate.py` | Quality test |
 
 ## Known limitation: the data ends around 2013

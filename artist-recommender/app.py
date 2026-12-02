@@ -11,6 +11,7 @@ import streamlit as st
 from src import features as F
 from src.catalogue import DATA, load
 from src.explain import Explainer
+from src.theme import MAP_COLORS, banner, css
 
 st.set_page_config(page_title="Artist recommender", page_icon="🎧", layout="wide")
 ss = st.session_state
@@ -50,9 +51,23 @@ if not dbs:
                "or follow the README to build the real one.")
     st.stop()
 
+THEMES = ["Vaporwave", "Terminal", "Plain"]
+
+
+def saved_theme() -> str:
+    try:
+        t = json.loads(PROFILE.read_text()).get("_settings", {}).get("theme")
+    except (OSError, ValueError):
+        t = None
+    return t if t in THEMES else "Vaporwave"
+
+
 with st.sidebar:
+    theme = st.radio("Look", THEMES, index=THEMES.index(saved_theme()), horizontal=True)
     db = st.selectbox("Catalogue", dbs, format_func=lambda p: p.name)
 DB = str(db)
+if css(theme):
+    st.markdown(css(theme), unsafe_allow_html=True)
 cat, explainer, options, by_label, tag_vocab, area_list, decade_list = get_catalogue(DB)
 if cat.size == 0:
     st.title("🎧 Artist recommender")
@@ -73,6 +88,7 @@ def save_picks() -> None:
     profiles = read_profiles()
     profiles[Path(DB).name] = {k: [cat.mbids[by_label[l]] for l in ss[k] if l in by_label]
                                for k in ("likes", "dislikes")}
+    profiles["_settings"] = {"theme": theme}
     try:
         PROFILE.write_text(json.dumps(profiles, indent=1))
     except OSError:
@@ -207,7 +223,11 @@ with st.sidebar:
 
 
 # ================================================================== header ===
-st.title("🎧 Artist recommender")
+head_html = banner(theme, cat.size, bool(cat.meta.get("demo")))
+if head_html:
+    st.markdown(head_html, unsafe_allow_html=True)
+else:
+    st.title("🎧 Artist recommender")
 st.caption("Tell it a few artists you love. It finds more, explains why, and links you to them on YouTube.")
 
 c1, c2 = st.columns(2)
@@ -277,8 +297,9 @@ with tab_taste:
                 st.caption("Mostly from " + ", ".join(card["places"]))
 
     st.markdown("#### Taste map")
+    like_word, rec_word = {"Vaporwave": ("mint", "pink"), "Terminal": ("white", "light green")}.get(theme, ("green", "orange"))
     st.caption("Every dot is an artist; artists close together share listeners. "
-               "Your likes are green, your current recommendations orange.")
+               f"Your likes are {like_word}, your current recommendations {rec_word}.")
     mf = map_file(DB)
     tmap = get_map(DB, mf.stat().st_mtime if mf.exists() else 0.0)
     if tmap is None:
@@ -293,14 +314,15 @@ with tab_taste:
         idx = tmap["idx"]
         xy = np.array(tmap["xy"])
         base = pd.DataFrame({"x": xy[:, 0], "y": xy[:, 1], "artist": [cat.names[i] for i in idx]})
-        layers = [alt.Chart(base).mark_circle(size=18, opacity=0.25, color="#8a8f98").encode(
+        c_other, c_label, c_rec, c_like = MAP_COLORS[theme]
+        layers = [alt.Chart(base).mark_circle(size=18, opacity=0.3, color=c_other).encode(
             x=alt.X("x", axis=None), y=alt.Y("y", axis=None), tooltip=["artist"])]
         lab = pd.DataFrame([{"x": p[0], "y": p[1], "label": n} for n, p in tmap["clusters"] if n])
         if len(lab):
-            layers.append(alt.Chart(lab).mark_text(fontWeight="bold", fontSize=13, color="#c9ccd1")
+            layers.append(alt.Chart(lab).mark_text(fontWeight="bold", fontSize=13, color=c_label)
                           .encode(x="x", y="y", text="label"))
         recs_now = globals().get("recs") or []
-        for items, color, size in ((recs_now, "#f28c28", 90), (liked, "#3ccf6e", 140)):
+        for items, color, size in ((recs_now, c_rec, 90), (liked, c_like, 140)):
             if items:
                 p = F.place_on_map(cat, tmap, items)
                 df = pd.DataFrame({"x": p[:, 0], "y": p[:, 1], "artist": [cat.names[i] for i in items]})

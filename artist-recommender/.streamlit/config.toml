@@ -1,7 +1,9 @@
-# Visual theme for the app. Change the colours here if you like.
+# Base colours and font. The retro looks (Vaporwave, Terminal) add their own styling
+# on top of this; switch looks in the app's sidebar under "Look".
 [theme]
 base = "dark"
-primaryColor = "#F28C28"
+primaryColor = "#FF71CE"
 backgroundColor = "#14161C"
 secondaryBackgroundColor = "#1E212A"
 textColor = "#E8E6E3"
+font = "monospace"
