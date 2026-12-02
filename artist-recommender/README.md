@@ -43,9 +43,8 @@ streamlit run app.py
 ```
 
 The app opens in your browser. The demo uses 400 made-up artists in 10
-genres; each name shows its genre in brackets, e.g. `Paper Thunder (trip-hop)`.
-Like a few artists from one genre and check that the recommendations come
-from that genre.
+genres; each artist's genre is the first of its tags. Like a few artists
+from one genre and check that the recommendations come from that genre.
 
 Stop the app with **Ctrl+C** in the terminal.
 
@@ -114,20 +113,43 @@ streamlit run app.py
 
 ## 5. Using the app
 
-1. **Artists you like:** start typing a name and pick from the list.
-   Three to five artists give good results.
-2. **Artists you dislike** (optional): steers results away from them.
-3. The **recommendations** appear immediately. For each artist:
-   - **▶ YouTube** opens their official channel, or a YouTube search if none is known.
-   - **👍 / 👎** adds the artist to your likes or dislikes, and the list updates.
-4. **Sidebar:**
-   - **Popular ↔ niche:** move right for lesser-known artists.
-   - **Similarity ↔ variety:** move right for a more varied list.
-   - **Dislike strength:** how strongly dislikes count.
-   - **Your taste:** tags that your liked artists have in common.
-   - **Import from ListenBrainz:** fills your likes from your ListenBrainz top artists, if you have an account.
+**At the top:** type artists you like (and optionally some you don't).
+**🎲 Surprise me** picks a random popular artist and two close relatives to
+start from. Your picks are saved automatically and are still there next time.
 
----
+The app has four tabs:
+
+**🔎 Discover**: your recommendations.
+- Three modes: **Safe bets** (closest matches), **Deep cuts** (close matches
+  with few listeners) and **Wildcards** (further afield, still connected to
+  your taste).
+- **More of / Less of** steers the list with tags, e.g. more "acoustic",
+  less "electronic".
+- **Filters**: country, the decade an artist started in, solo artists or bands.
+- Every artist has a **▶ YouTube** link and **👍 / 👎** buttons. 👍 adds them to
+  your likes and the list updates.
+- **⬇ Save list** downloads the list with YouTube links as a text file.
+- With no likes yet, this tab shows starting points from different corners of
+  the catalogue instead.
+
+**🪪 Your taste**: your listening identity: a title (e.g. "Crate-digging
+trip hop explorer"), your typical tags, how mainstream and how eclectic your
+taste is, your favourite era, and where your artists come from. Below it is
+the **taste map**: every artist as a dot, with similar artists close
+together, your likes in green and your recommendations in orange. The map is
+drawn once (up to a minute) and then saved.
+
+**🧭 Journey**: pick two artists and get a chain of artists that moves step
+by step from one sound to the other.
+
+**🎤 Explore an artist**: details for any artist, the artists that sound
+most like them, and lesser-known "hidden gems" nearby.
+
+**Sidebar:** sliders for popular ↔ niche, similarity ↔ variety, dislike
+strength and list length, plus **Import from ListenBrainz** (fills your likes
+from your ListenBrainz top artists, if you have an account).
+
+The colours come from `.streamlit/config.toml`; edit it to change the theme.
 
 ## 6. Check how good the model is (optional)
 
@@ -177,7 +199,8 @@ On the demo data: `python eval/evaluate.py --demo`
 | `src/listens.py` | Streams MLHD+ listening histories |
 | `src/embeddings.py` | The model: PPMI + SVD, tag vectors |
 | `src/recommend.py` | Scoring, popularity slider, variety |
-| `src/explain.py` | Taste profile and reasons |
+| `src/explain.py` | Tag weighting for profiles |
+| `src/features.py` | Discovery modes, steering, filters, identity card, journeys, taste map |
 | `src/sources/listenbrainz.py` | ListenBrainz API: tags, links, popularity, import |
 | `app.py` | The browser interface |
 | `eval/evaluate.py` | Quality test |

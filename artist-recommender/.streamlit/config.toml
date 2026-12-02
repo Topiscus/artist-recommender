@@ -1,0 +1,7 @@
+# Visual theme for the app. Change the colours here if you like.
+[theme]
+base = "dark"
+primaryColor = "#F28C28"
+backgroundColor = "#14161C"
+secondaryBackgroundColor = "#1E212A"
+textColor = "#E8E6E3"

@@ -29,6 +29,7 @@ from src import catalogue as catmod  # noqa: E402
 from src.catalogue import DATA, from_blob, set_meta, to_blob  # noqa: E402
 from src.embeddings import hybrid, ppmi_svd, tag_vectors  # noqa: E402
 from src.listens import MLHD_URL, iter_user_counts, stream_mlhd  # noqa: E402
+from src.sources.listenbrainz import _norm_tag  # noqa: E402
 
 COUNTS = DATA / "listening-counts.jsonl.gz"     # user -> artist play counts (from MLHD+)
 DB = DATA / "artists.sqlite"
@@ -219,10 +220,15 @@ def demo() -> None:
     train(DEMO["counts"], DEMO["db"], DEMO["heldout"], min_listeners=3)
     conn = catmod.connect(DEMO["db"])            # stands in for 'enrich': names, tags, popularity
     rng = random.Random(1)
+    countries = ["United Kingdom", "United States", "Finland", "Sweden", "Germany", "Japan", "France", "Iceland"]
+    eras = {"trip-hop": 1990, "grunge": 1987, "jazz": 1955, "hip-hop": 1988, "folk": 1965, "synthpop": 1980,
+            "doom metal": 1985, "soul": 1962, "techno": 1990, "post-rock": 1995}
     for (mbid, lb) in conn.execute("SELECT mbid, lb_listeners FROM artists").fetchall():
         a = truth[mbid]
+        desc = (f"{'Person' if rng.random() < 0.35 else 'Group'}, {rng.choice(countries)}, "
+                f"{eras[a['genre']] + rng.randint(0, 18)}")
         conn.execute("UPDATE artists SET name=?, tags=?, disambiguation=?, listeners=?, meta_done=1 "
-                     "WHERE mbid=?", (a["name"], json.dumps(a["tags"]), f"Group, {a['genre']}",
+                     "WHERE mbid=?", (a["name"], json.dumps([_norm_tag(t) for t in a["tags"]]), desc,
                                       int(lb * 400 * rng.uniform(0.7, 1.3)), mbid))
     conn.commit()
     rebuild_vectors(conn)

@@ -82,6 +82,10 @@ class Catalogue:
     popularity: np.ndarray       # all ListenBrainz listeners if known, else listeners in the training data
     pop_is_global: np.ndarray    # True where popularity comes from the ListenBrainz API
     youtube: list[str | None]
+    descriptions: list[str | None]
+    kinds: list[str | None]      # "Person", "Group", ... (from the description)
+    areas: list[str | None]      # country or area
+    years: np.ndarray            # start year, 0 if unknown
     M: np.ndarray                # (n_artists, dim), L2-normalised
     meta: dict
 
@@ -113,11 +117,32 @@ def load(path: Path | str) -> Catalogue:
         seen.add(label)
         labels.append(label)
 
+    parsed = [parse_description(r[2]) for r in rows]
     pop = np.array([r[4] if r[4] else r[3] for r in rows], dtype=np.float64)
     M = normalise(np.vstack([from_blob(r[7]) for r in rows])) if rows else np.zeros((0, 0), np.float32)
     return Catalogue(
         mbids=[r[0] for r in rows], names=names, labels=labels,
         tags=[json.loads(r[5]) if r[5] else [] for r in rows],
         popularity=pop, pop_is_global=np.array([bool(r[4]) for r in rows]),
-        youtube=[r[6] for r in rows], M=M, meta=meta,
+        youtube=[r[6] for r in rows], descriptions=[r[2] for r in rows],
+        kinds=[p[0] for p in parsed], areas=[p[1] for p in parsed],
+        years=np.array([p[2] or 0 for p in parsed], dtype=np.int32), M=M, meta=meta,
     )
+
+
+KINDS = {"person", "group", "orchestra", "choir", "character", "other"}
+
+
+def parse_description(desc: str | None) -> tuple[str | None, str | None, int | None]:
+    """'Group, Finland, 1999' -> ('Group', 'Finland', 1999). Parts may be missing."""
+    kind = area = year = None
+    if not desc:
+        return kind, area, year
+    for part in (p.strip() for p in desc.split(",")):
+        if part.isdigit() and len(part) == 4:
+            year = int(part)
+        elif part.lower() in KINDS and kind is None:
+            kind = part
+        elif part and area is None:
+            area = part
+    return kind, area, year
