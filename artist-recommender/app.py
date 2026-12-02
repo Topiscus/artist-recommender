@@ -2,20 +2,24 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from urllib.parse import quote_plus
 
 import numpy as np
 import streamlit as st
 
+from src import atlas as atlas_mod
 from src import features as F
 from src.catalogue import DATA, load
 from src.explain import Explainer
-from src.theme import MAP_COLORS, banner, css
+from src.share import render as render_share
+from src.theme import LABEL_COLORS, MAP_COLORS, PALETTES, banner, css
 
 st.set_page_config(page_title="Artist recommender", page_icon="🎧", layout="wide")
 ss = st.session_state
 PROFILE = DATA / "profile.json"
+THEMES = ["Vaporwave", "Terminal", "Plain"]
 
 
 # ================================================================== data ====
@@ -38,20 +42,15 @@ def map_file(path: str) -> Path:
 
 
 @st.cache_resource(show_spinner=False)
-def get_map(path: str, version: float):
+def get_atlas(path: str, mtime: float):
     f = map_file(path)
-    return json.loads(f.read_text()) if f.exists() else None
-
-
-dbs = sorted(DATA.glob("*.sqlite"), key=lambda p: (p.name != "artists.sqlite", p.name))
-if not dbs:
-    st.title("🎧 Artist recommender")
-    st.warning("No artist catalogue found yet. In the terminal, run either\n\n"
-               "`python scripts/build.py demo` (instant test data)\n\n"
-               "or follow the README to build the real one.")
-    st.stop()
-
-THEMES = ["Vaporwave", "Terminal", "Plain"]
+    try:
+        data = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+    if data.get("version") != atlas_mod.VERSION:
+        return None
+    return atlas_mod.Atlas(get_catalogue(path)[0], data)
 
 
 def saved_theme() -> str:
@@ -61,6 +60,14 @@ def saved_theme() -> str:
         t = None
     return t if t in THEMES else "Vaporwave"
 
+
+dbs = sorted(DATA.glob("*.sqlite"), key=lambda p: (p.name != "artists.sqlite", p.name))
+if not dbs:
+    st.title("🎧 Artist recommender")
+    st.warning("No artist catalogue found yet. In the terminal, run either\n\n"
+               "`python scripts/build.py demo` (instant test data)\n\n"
+               "or follow the README to build the real one.")
+    st.stop()
 
 with st.sidebar:
     theme = st.radio("Look", THEMES, index=THEMES.index(saved_theme()), horizontal=True)
@@ -74,6 +81,13 @@ if cat.size == 0:
     st.warning("The artists in this catalogue have no names yet. In the terminal, run\n\n"
                "`python scripts/build.py enrich`\n\nthen restart the app.")
     st.stop()
+
+mf = map_file(DB)
+atlas = get_atlas(DB, mf.stat().st_mtime if mf.exists() else 0.0)
+if atlas is None:
+    with st.spinner("Laying out the taste map. This happens once and takes up to a minute..."):
+        mf.write_text(json.dumps(atlas_mod.build(cat)))
+    st.rerun()
 
 
 # ================================================================== saved picks
@@ -101,8 +115,12 @@ if ss.get("db") != DB:                                   # first run, or catalog
     ss.db = DB
     ss.likes = [cat.labels[idx[m]] for m in saved.get("likes", []) if m in idx]
     ss.dislikes = [cat.labels[idx[m]] for m in saved.get("dislikes", []) if m in idx]
+    ss.view = {"level": "territory"} if ss.likes else {"level": "world"}
+    ss.selected = None
+    ss.last_pick = None
 
 
+# ================================================================== actions ==
 def add(key: str, label: str) -> None:
     other = "dislikes" if key == "likes" else "likes"
     if label not in ss[key]:
@@ -117,13 +135,42 @@ def add_many(labels: list[str]) -> None:
 
 
 def surprise() -> None:
-    rng = np.random.default_rng()
-    ss.likes = [cat.labels[i] for i in F.surprise_seeds(cat, rng)]
+    seeds = F.surprise_seeds(cat, np.random.default_rng())
+    ss.likes = [cat.labels[i] for i in seeds]
     ss.dislikes = []
+    ss.view = {"level": "territory"}
+    ss.selected = seeds[0]
 
 
 def clear() -> None:
     ss.likes, ss.dislikes = [], []
+    ss.view, ss.selected = {"level": "world"}, None
+
+
+def select(i: int, zoom: str = "near") -> None:
+    """Open an artist in the side panel and move the map to them."""
+    ss.selected = i
+    if zoom == "near":
+        ss.view = {"level": "near", "center": atlas.pos([i])[0].round(3).tolist(),
+                   "area": atlas.area_of(i), "name": cat.names[i]}
+    elif zoom == "area":
+        ss.view = {"level": "area", "area": atlas.area_of(i)}
+
+
+def on_search() -> None:
+    label = ss.get("search")
+    if label in by_label:
+        select(by_label[label])
+    ss.search = None
+
+
+def zoom_out() -> None:
+    v = ss.view
+    ss.view = {"level": "area", "area": v["area"]} if v.get("level") == "near" else {"level": "world"}
+
+
+def go(level: str) -> None:
+    ss.view = {"level": level}
 
 
 def import_listenbrainz() -> None:
@@ -172,11 +219,12 @@ def artist_card(i: int, key: str, note: str | None = None, number: int | None = 
         if note:
             st.caption(note)
     with right:
-        c1, c2, c3 = st.columns([3, 1, 1])
+        c1, c2, c3, c4 = st.columns([3, 1, 1, 1])
         c1.link_button("▶ YouTube", youtube_url(i))
         c2.button("👍", key=f"{key}_up_{i}", help="Add to likes", on_click=add, args=("likes", cat.labels[i]))
         c3.button("👎", key=f"{key}_down_{i}", help="Add to dislikes",
                   on_click=add, args=("dislikes", cat.labels[i]))
+        c4.button("🗺", key=f"{key}_map_{i}", help="Show on the map", on_click=select, args=(i,))
 
 
 def export_text(items: list[int], liked: list[int], title: str) -> str:
@@ -189,7 +237,8 @@ def export_text(items: list[int], liked: list[int], title: str) -> str:
 
 def start_screen() -> None:
     st.markdown("#### Not sure where to start?")
-    st.button("🎲 Surprise me", on_click=surprise, help="Picks a random popular artist and two close relatives")
+    st.button("🎲 Surprise me", key="surprise_start", on_click=surprise,
+              help="Picks a random popular artist and two close relatives")
     st.caption("Or pick a few well-known artists from these corners of the catalogue:")
     groups = get_starting_points(DB)
     for row in range(0, len(groups), 3):
@@ -208,7 +257,7 @@ with st.sidebar:
     st.caption(f"{cat.size:,} artists" + (" · synthetic demo data" if cat.meta.get("demo") else ""))
     st.subheader("Settings")
     niche = st.slider("Popular ↔ niche", -1.0, 1.0, 0.0, 0.1,
-                      help="Left favours well-known artists, right favours lesser-known ones (Safe bets mode).")
+                      help="Left favours well-known artists, right favours lesser-known ones.")
     variety = st.slider("Similarity ↔ variety", 0.0, 0.6, 0.25, 0.05,
                         help="Higher values make the list more varied.")
     penalty = st.slider("Dislike strength", 0.0, 1.5, 0.5, 0.1,
@@ -219,7 +268,7 @@ with st.sidebar:
         st.button("Import my top artists", on_click=import_listenbrainz)
         if ss.get("import_msg"):
             st.caption(ss.import_msg)
-    st.caption("Your likes and dislikes are saved automatically on this computer.")
+    st.caption("Your likes, dislikes and look are saved automatically on this computer.")
 
 
 # ================================================================== header ===
@@ -228,39 +277,161 @@ if head_html:
     st.markdown(head_html, unsafe_allow_html=True)
 else:
     st.title("🎧 Artist recommender")
-st.caption("Tell it a few artists you love. It finds more, explains why, and links you to them on YouTube.")
 
-c1, c2 = st.columns(2)
-c1.multiselect("Artists you like", options, key="likes", placeholder="Type to search...")
-c2.multiselect("Artists you dislike (optional)", options, key="dislikes", placeholder="Type to search...")
-b1, b2, _ = st.columns([1, 1, 5])
-b1.button("🎲 Surprise me", key="surprise_top", on_click=surprise)
-b2.button("Clear", on_click=clear)
+s1, s2 = st.columns([6, 1], vertical_alignment="bottom")
+s1.selectbox("Search any artist", options, index=None, key="search", on_change=on_search,
+             placeholder="🔍 Search any artist… e.g. " + (cat.names[int(np.argmax(cat.popularity))]),
+             label_visibility="collapsed")
+s2.button("🎲 Surprise me", key="surprise_top", on_click=surprise)
+c1, c2, c3 = st.columns([3, 3, 1], vertical_alignment="bottom")
+c1.multiselect("You like", options, key="likes", placeholder="Add artists you like")
+c2.multiselect("You dislike (optional)", options, key="dislikes", placeholder="Add artists you don't")
+c3.button("Clear", on_click=clear)
 
 liked = [by_label[l] for l in ss.likes if l in by_label]
 disliked = [by_label[l] for l in ss.dislikes if l in by_label]
 save_picks()
+if ss.view.get("level") == "territory" and not liked:
+    ss.view = {"level": "world"}
 
-tab_disc, tab_taste, tab_journey, tab_explore = st.tabs(
-    ["🔎 Discover", "🪪 Your taste", "🧭 Journey", "🎤 Explore an artist"])
+near_you = (F.discover(cat, liked, disliked, mode="Safe bets", n=10, penalty=penalty, niche=niche,
+                       variety=variety, more=[], less=[], allowed=np.ones(cat.size, bool)) if liked else [])
 
-# ================================================================== discover =
-with tab_disc:
+tab_map, tab_recs, tab_journey, tab_share = st.tabs(
+    ["🗺 Map", "🔎 Recommendations", "🧭 Journey", "📤 Share your taste"])
+
+
+# ================================================================== map ======
+def draw_map() -> int | None:
+    """Draw the taste map for the current view; returns a clicked artist, if any."""
+    import altair as alt
+    import pandas as pd
+
+    view = ss.view
+    dx, dy = atlas.domain(view, liked)
+    c_other, c_label, c_rec, c_like = MAP_COLORS[theme]
+    c_sel = PALETTES.get(theme, {}).get("text", "#ffffff")
+    sel = [ss.selected] if ss.selected is not None else []
+
+    kind = {int(i): "other" for i in atlas.idx}
+    for group, name in ((near_you, "rec"), (liked, "like"), (sel, "selected")):
+        for i in group:
+            kind[i] = name
+    order = {"other": 0, "rec": 1, "like": 2, "selected": 3}
+    items = sorted(kind, key=lambda i: order[kind[i]])
+    xy = atlas.pos(items)
+    df = pd.DataFrame({"x": xy[:, 0], "y": xy[:, 1], "i": items, "artist": [cat.names[i] for i in items],
+                       "kind": [kind[i] for i in items]})
+
+    X = alt.X("x:Q", scale=alt.Scale(domain=dx), axis=None)
+    Y = alt.Y("y:Q", scale=alt.Scale(domain=dy), axis=None)
+    kinds = ["other", "rec", "like", "selected"]
+    pick = alt.selection_point(name="pick", fields=["i"], on="click")
+    layers = []
+    if liked:                                                        # the territory: soft glow under likes
+        t = df[df["kind"].isin(["like"]) | df["i"].isin(liked)]
+        layers.append(alt.Chart(t).mark_circle(size=5200, opacity=0.10, color=c_like, clip=True).encode(x=X, y=Y))
+        layers.append(alt.Chart(t).mark_circle(size=1800, opacity=0.12, color=c_like, clip=True).encode(x=X, y=Y))
+    layers.append(alt.Chart(df).mark_circle(clip=True, stroke="#ffffff", strokeWidth=0.4).encode(
+        x=X, y=Y,
+        color=alt.Color("kind:N", scale=alt.Scale(domain=kinds, range=[c_other, c_rec, c_like, c_sel]), legend=None),
+        size=alt.Size("kind:N", scale=alt.Scale(domain=kinds, range=[22, 110, 160, 300]), legend=None),
+        opacity=alt.Opacity("kind:N", scale=alt.Scale(domain=kinds, range=[0.35, 0.95, 1.0, 1.0]), legend=None),
+        tooltip=[alt.Tooltip("artist:N", title="Artist")],
+    ).add_params(pick, alt.selection_interval(bind="scales", name="pan")))
+    labels = atlas.labels(view, dx, dy, likes=liked, recs=near_you, selected=sel)
+    lc = LABEL_COLORS[theme]
+    styles = {"area": (15, "bold", "normal"), "sub": (13, "normal", "italic"), "artist": (11, "normal", "normal"),
+              "rec": (12, "normal", "normal"), "like": (12, "bold", "normal"), "sel": (13, "bold", "normal")}
+    for k, (size, weight, style) in styles.items():
+        lab = pd.DataFrame([l for l in labels if l["kind"] == k])
+        if not len(lab):
+            continue
+        for halo in (True, False):                                   # dark outline first, then the text
+            mark = alt.Chart(lab).mark_text(fontSize=size, fontWeight=weight, fontStyle=style, clip=True,
+                                            color=lc["halo"] if halo else lc[k],
+                                            stroke=lc["halo"] if halo else None, strokeWidth=4 if halo else 0,
+                                            strokeJoin="round", opacity=0.9 if halo else 1)
+            layers.append(mark.encode(x=X, y=Y, text="text:N"))
+    chart = alt.layer(*layers).properties(height=560).configure_view(strokeWidth=0)
+
+    key = "map_" + json.dumps(view, sort_keys=True)                  # new view -> fresh click state
+    event = st.altair_chart(chart, on_select="rerun", selection_mode=["pick"], key=key)
+    try:
+        picked = event["selection"]["pick"]
+        return int(picked[0]["i"]) if picked else None
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+with tab_map:
+    left, right = st.columns([2, 1])
+    with left:
+        b0, b1, b2, b3 = st.columns([4, 1.3, 1.6, 1.2], vertical_alignment="center")
+        b0.caption(atlas.breadcrumb(ss.view))
+        b1.button("Zoom out", on_click=zoom_out, disabled=ss.view.get("level") == "world")
+        b2.button("My territory", on_click=go, args=("territory",), disabled=not liked)
+        b3.button("World", on_click=go, args=("world",))
+        clicked = draw_map()
+        if clicked is not None and clicked != ss.last_pick:
+            ss.last_pick = clicked
+            select(clicked, "area" if ss.view.get("level") == "world" else "near")
+            st.rerun()
+        like_word, rec_word = {"Vaporwave": ("mint", "pink"), "Terminal": ("white", "light green")}.get(
+            theme, ("green", "orange"))
+        st.caption(f"Click any dot to open it. Your likes are {like_word} with your territory glowing around "
+                   f"them; {rec_word} dots are unexplored artists next to you. Drag to pan, scroll to zoom.")
+    with right:
+        i = ss.selected
+        with st.container(border=True):
+            if i is None:
+                st.caption("Search for an artist or click a dot on the map to see them here.")
+            else:
+                st.caption("Selected on the map")
+                st.markdown(f"### {cat.names[i]}")
+                st.caption(f"{F.describe(cat, i)} · {fmt_listeners(i)}")
+                if cat.tags[i]:
+                    st.markdown("  ".join(f"`{t}`" for t in cat.tags[i][:5]))
+                if liked and i not in liked:
+                    st.caption(F.reason(cat, i, liked))
+                p1, p2, p3 = st.columns([2, 1, 1])
+                p1.link_button("▶ YouTube", youtube_url(i))
+                p2.button("👍", key="panel_up", help="Add to likes", on_click=add, args=("likes", cat.labels[i]))
+                p3.button("👎", key="panel_down", help="Add to dislikes",
+                          on_click=add, args=("dislikes", cat.labels[i]))
+                sims = cat.M @ cat.M[i]
+                sims[i] = -1
+                st.caption("Sounds like")
+                for j in [int(k) for k in np.argsort(-sims)[:3]]:
+                    st.button(f"◎ {cat.names[j]}", key=f"sim_{j}", type="tertiary", on_click=select, args=(j,))
+        if liked:
+            st.markdown("#### Unexplored next to you")
+            for j in near_you[:6]:
+                r1, r2 = st.columns([4, 1], vertical_alignment="center")
+                r1.markdown(f"**{cat.names[j]}**  \n" + (" · ".join(cat.tags[j][:2]) if cat.tags[j] else ""))
+                r2.button("🗺", key=f"near_{j}", help="Show on the map", on_click=select, args=(j,))
+        else:
+            st.markdown("#### Start your territory")
+            st.caption("Add a few artists you like above, or let the app pick a starting point.")
+            st.button("🎲 Surprise me", key="surprise_panel", on_click=surprise)
+
+
+# ================================================================== recommendations
+with tab_recs:
     if not liked:
         start_screen()
     else:
         mode = st.radio("Mode", list(F.MODES), horizontal=True, captions=list(F.MODES.values()),
                         label_visibility="collapsed")
-        s1, s2 = st.columns(2)
-        more = s1.multiselect("More of", tag_vocab, placeholder="e.g. acoustic, female vocalists")
-        less = s2.multiselect("Less of", tag_vocab, placeholder="e.g. electronic")
+        g1, g2 = st.columns(2)
+        more = g1.multiselect("More of", tag_vocab, placeholder="e.g. acoustic, female vocalists")
+        less = g2.multiselect("Less of", tag_vocab, placeholder="e.g. electronic")
         with st.expander("Filters: country, decade, solo or band"):
             f1, f2, f3 = st.columns([2, 2, 2])
             areas = f1.multiselect("Country or area", area_list)
             decades = f2.multiselect("Started in the", decade_list, format_func=lambda d: f"{d}s")
-            kind = f3.radio("Artist type", ["Any", "Solo artists", "Bands and groups"], horizontal=True)
-        allowed = F.filter_mask(cat, areas, decades, kind)
-
+            kind_f = f3.radio("Artist type", ["Any", "Solo artists", "Bands and groups"], horizontal=True)
+        allowed = F.filter_mask(cat, areas, decades, kind_f)
         recs = F.discover(cat, liked, disliked, mode=mode, n=n_recs, penalty=penalty, niche=niche,
                           variety=variety, more=more, less=less, allowed=allowed)
         if not recs:
@@ -271,65 +442,9 @@ with tab_disc:
             dl.download_button("⬇ Save list", export_text(recs, liked, f"{mode}: my recommendations"),
                                file_name="recommendations.md", mime="text/markdown")
             for n, i in enumerate(recs, 1):
-                artist_card(i, "disc", F.reason(cat, i, liked), number=n)
+                artist_card(i, "rec", F.reason(cat, i, liked), number=n)
                 st.divider()
 
-# ================================================================== taste ====
-with tab_taste:
-    card = F.identity(cat, liked, explainer.idf)
-    if not card:
-        st.info("Like at least two artists to see your taste profile.")
-    else:
-        with st.container(border=True):
-            st.markdown("##### Your listening identity")
-            st.markdown(f"## {card['title']}")
-            if card["tags"]:
-                st.markdown("  ".join(f"`{t}`" for t in card["tags"]))
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Mainstream", f"{card['mainstream']:.0f}/100",
-                      help="How popular your artists are compared with the whole catalogue.")
-            m2.metric("Eclectic", f"{card['eclectic']:.0f}/100",
-                      help="How far apart your artists are in the taste space.")
-            m3.metric("Favourite era", card["era"] or "–", help="Median start year of your artists.")
-            if card["solo_share"] is not None:
-                m4.metric("Solo artists", f"{card['solo_share'] * 100:.0f}%", help="Share of solo artists vs groups.")
-            if card["places"]:
-                st.caption("Mostly from " + ", ".join(card["places"]))
-
-    st.markdown("#### Taste map")
-    like_word, rec_word = {"Vaporwave": ("mint", "pink"), "Terminal": ("white", "light green")}.get(theme, ("green", "orange"))
-    st.caption("Every dot is an artist; artists close together share listeners. "
-               f"Your likes are {like_word}, your current recommendations {rec_word}.")
-    mf = map_file(DB)
-    tmap = get_map(DB, mf.stat().st_mtime if mf.exists() else 0.0)
-    if tmap is None:
-        if st.button("Draw the taste map (takes up to a minute, once)"):
-            with st.spinner("Laying out the artists..."):
-                mf.write_text(json.dumps(F.build_map(cat)))
-            st.rerun()
-    else:
-        import altair as alt
-        import pandas as pd
-
-        idx = tmap["idx"]
-        xy = np.array(tmap["xy"])
-        base = pd.DataFrame({"x": xy[:, 0], "y": xy[:, 1], "artist": [cat.names[i] for i in idx]})
-        c_other, c_label, c_rec, c_like = MAP_COLORS[theme]
-        layers = [alt.Chart(base).mark_circle(size=18, opacity=0.3, color=c_other).encode(
-            x=alt.X("x", axis=None), y=alt.Y("y", axis=None), tooltip=["artist"])]
-        lab = pd.DataFrame([{"x": p[0], "y": p[1], "label": n} for n, p in tmap["clusters"] if n])
-        if len(lab):
-            layers.append(alt.Chart(lab).mark_text(fontWeight="bold", fontSize=13, color=c_label)
-                          .encode(x="x", y="y", text="label"))
-        recs_now = globals().get("recs") or []
-        for items, color, size in ((recs_now, c_rec, 90), (liked, c_like, 140)):
-            if items:
-                p = F.place_on_map(cat, tmap, items)
-                df = pd.DataFrame({"x": p[:, 0], "y": p[:, 1], "artist": [cat.names[i] for i in items]})
-                layers.append(alt.Chart(df).mark_circle(size=size, color=color, opacity=0.95,
-                                                        stroke="white", strokeWidth=1)
-                              .encode(x="x", y="y", tooltip=["artist"]))
-        st.altair_chart(alt.layer(*layers).properties(height=560).interactive())
 
 # ================================================================== journey ==
 with tab_journey:
@@ -348,37 +463,59 @@ with tab_journey:
             note = "Start" if n == 0 else "Destination" if n == len(path) - 1 else \
                 f"Stop {n}: {float(cat.M[i] @ cat.M[path[n - 1]]) * 100:.0f}% similar to the previous artist"
             artist_card(i, f"jr{n}", note)
-        st.download_button("⬇ Save this journey", export_text(path, [], f"Journey: {a_label} to {b_label}"),
-                           file_name="journey.md", mime="text/markdown")
 
-# ================================================================== explore ==
-with tab_explore:
-    default_e = options.index(ss.likes[-1]) if ss.likes else 0
-    e_label = st.selectbox("Artist", options, index=default_e, key="explore")
-    e = by_label[e_label]
-    with st.container(border=True):
-        st.markdown(f"## {cat.names[e]}")
-        st.markdown(f"{F.describe(cat, e)} · {fmt_listeners(e)}")
-        if cat.tags[e]:
-            st.markdown("  ".join(f"`{t}`" for t in cat.tags[e]))
-        a1, a2, a3, _ = st.columns([2, 2, 2, 4])
-        a1.link_button("▶ YouTube", youtube_url(e))
-        a2.button("👍 I like this", key="ex_like", on_click=add, args=("likes", e_label))
-        a3.button("👎 Not for me", key="ex_dislike", on_click=add, args=("dislikes", e_label))
-    sims = cat.M @ cat.M[e]
-    sims[e] = -1
-    near = [int(i) for i in np.argsort(-sims)[:40]]
-    pct = F.popularity_percentile(cat)
-    gems = [i for i in near if pct[i] < 40][:5]
-    left, right = st.columns(2)
-    with left:
-        st.markdown("#### Sounds like")
-        for i in near[:6]:
-            artist_card(i, "exn", f"{sims[i] * 100:.0f}% similar")
-    with right:
-        st.markdown("#### Hidden gems nearby")
-        if gems:
-            for i in gems:
-                artist_card(i, "exg", f"{sims[i] * 100:.0f}% similar, fewer listeners")
-        else:
-            st.caption("No lesser-known neighbours for this artist.")
+
+# ================================================================== share ====
+with tab_share:
+    card = F.identity(cat, liked, explainer.idf)
+    if not card:
+        st.info("Like at least two artists to create your taste profile.")
+    else:
+        left, right = st.columns([3, 2])
+        with left:
+            with st.container(border=True):
+                st.markdown("##### Your listening identity")
+                st.markdown(f"## {card['title']}")
+                if card["tags"]:
+                    st.markdown("  ".join(f"`{t}`" for t in card["tags"]))
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Mainstream", f"{card['mainstream']:.0f}/100",
+                          help="How popular your artists are compared with the whole catalogue.")
+                m2.metric("Eclectic", f"{card['eclectic']:.0f}/100",
+                          help="How far apart your artists are in the taste space.")
+                m3.metric("Favourite era", card["era"] or "–", help="Median start year of your artists.")
+                if card["solo_share"] is not None:
+                    m4.metric("Solo artists", f"{card['solo_share'] * 100:.0f}%",
+                              help="Share of solo artists vs groups.")
+                if card["places"]:
+                    st.caption("Mostly from " + ", ".join(card["places"]))
+            st.markdown("#### Share it")
+            st.caption("Creates an image of your taste territory: your title, scores, tags, top artists and "
+                       "where you sit on the map, with a link back to this app.")
+            url = st.text_input("Link shown on the image", value=os.getenv("APP_URL", ""),
+                                placeholder="e.g. github.com/your-name/artist-recommender",
+                                help="Set APP_URL in .env to make this the default.")
+            signature = (tuple(liked), theme, url)
+            if st.button("🖼 Create my image" if ss.get("share_sig") != signature else "🔄 Refresh image",
+                         type="primary"):
+                with st.spinner("Drawing your taste territory..."):
+                    top = sorted(liked, key=lambda k: -cat.popularity[k])
+                    labels = [(a["name"], float(atlas.xy[atlas.area == n][:, 0].mean()),
+                               float(atlas.xy[atlas.area == n][:, 1].max())) for n, a in enumerate(atlas.areas)]
+                    ss.share_png = render_share(
+                        title=card["title"],
+                        scores=[("Mainstream", f"{card['mainstream']:.0f}"), ("Eclectic", f"{card['eclectic']:.0f}"),
+                                ("Era", card["era"] or "–")],
+                        tags=card["tags"], top_artists=[cat.names[k] for k in top],
+                        map_xy=atlas.xy, liked_xy=atlas.pos(liked), area_labels=labels, look=theme,
+                        url=url or None)
+                    ss.share_sig = signature
+        with right:
+            if ss.get("share_png"):
+                st.image(ss.share_png, caption="Your taste territory")
+                st.download_button("⬇ Download image", ss.share_png, file_name="my-taste-territory.png",
+                                   mime="image/png")
+                if ss.get("share_sig") != signature:
+                    st.caption("Your likes or look changed since this image was made. Refresh it to update.")
+            else:
+                st.caption("Your image will appear here.")

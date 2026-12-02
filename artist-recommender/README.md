@@ -113,37 +113,38 @@ streamlit run app.py
 
 ## 5. Using the app
 
-**At the top:** type artists you like (and optionally some you don't).
+**At the top:** the **search box** finds any artist and jumps to them on the
+map. Below it, add artists you like (and optionally some you don't).
 **🎲 Surprise me** picks a random popular artist and two close relatives to
 start from. Your picks are saved automatically and are still there next time.
 
-The app has four tabs:
+**🗺 Map** (the main screen): every dot is an artist, and artists that share
+listeners sit close together.
+- Your likes glow as **your territory**; highlighted dots around it are
+  **unexplored artists next to you**, also listed on the right.
+- **Click any dot** (or search) to open that artist in the side panel, with
+  YouTube, 👍 / 👎, and three artists that sound like them.
+- **Zoom levels:** the world view shows broad genre areas; clicking takes you
+  into an area with its sub-scenes, then to a neighbourhood with artist names.
+  **Zoom out**, **My territory** and **World** move between levels; you can
+  also drag to pan and scroll to zoom.
+- The map is laid out once, the first time you open the app (up to a minute),
+  and then saved.
 
-**🔎 Discover**: your recommendations.
-- Three modes: **Safe bets** (closest matches), **Deep cuts** (close matches
-  with few listeners) and **Wildcards** (further afield, still connected to
-  your taste).
-- **More of / Less of** steers the list with tags, e.g. more "acoustic",
-  less "electronic".
-- **Filters**: country, the decade an artist started in, solo artists or bands.
-- Every artist has a **▶ YouTube** link and **👍 / 👎** buttons. 👍 adds them to
-  your likes and the list updates.
-- **⬇ Save list** downloads the list with YouTube links as a text file.
-- With no likes yet, this tab shows starting points from different corners of
-  the catalogue instead.
-
-**🪪 Your taste**: your listening identity: a title (e.g. "Crate-digging
-trip hop explorer"), your typical tags, how mainstream and how eclectic your
-taste is, your favourite era, and where your artists come from. Below it is
-the **taste map**: every artist as a dot, with similar artists close
-together, your likes in green and your recommendations in orange. The map is
-drawn once (up to a minute) and then saved.
+**🔎 Recommendations**: the full list, in three modes: **Safe bets**,
+**Deep cuts** (few listeners) and **Wildcards** (further afield). Steer it
+with **More of / Less of** tags, filter by country, decade or solo/band, and
+**⬇ Save list** as a text file. The 🗺 button on each artist shows them on the map.
 
 **🧭 Journey**: pick two artists and get a chain of artists that moves step
 by step from one sound to the other.
 
-**🎤 Explore an artist**: details for any artist, the artists that sound
-most like them, and lesser-known "hidden gems" nearby.
+**📤 Share your taste**: your listening identity (a title such as
+"Crate-digging trip hop explorer", how mainstream and eclectic your taste
+is, your era and where your artists come from) and a **shareable image**
+of your taste territory (1080 × 1350 PNG, in your chosen look) with a link
+back to the app. Set the link once in `.env` (`APP_URL=`) or type it in the
+Share tab.
 
 **Sidebar:** sliders for popular ↔ niche, similarity ↔ variety, dislike
 strength and list length, plus **Import from ListenBrainz** (fills your likes
@@ -204,7 +205,9 @@ On the demo data: `python eval/evaluate.py --demo`
 | `src/embeddings.py` | The model: PPMI + SVD, tag vectors |
 | `src/recommend.py` | Scoring, popularity slider, variety |
 | `src/explain.py` | Tag weighting for profiles |
-| `src/features.py` | Discovery modes, steering, filters, identity card, journeys, taste map |
+| `src/features.py` | Discovery modes, steering, filters, identity card, journeys |
+| `src/atlas.py` | The taste map: layout, genre areas, zoom levels, labels |
+| `src/share.py` | The shareable taste-territory image |
 | `src/sources/listenbrainz.py` | ListenBrainz API: tags, links, popularity, import |
 | `app.py` | The browser interface |
 | `src/theme.py` | The Vaporwave and Terminal looks |

@@ -16,6 +16,16 @@ PALETTES = {
                  "accent": "#33ff66", "accent2": "#33ff66", "accent3": "#b6ffc6", "accent4": "#1f7a37"},
 }
 
+# Label colours on the taste map, by kind of label; "halo" is the outline drawn behind text.
+LABEL_COLORS = {
+    "Vaporwave": {"area": "#01cdfe", "sub": "#b967ff", "artist": "#c9a7ff", "like": "#05ffa1",
+                  "rec": "#ff71ce", "sel": "#ffffff", "halo": "#1a0b2e"},
+    "Terminal": {"area": "#b6ffc6", "sub": "#3fae5c", "artist": "#3fae5c", "like": "#ffffff",
+                 "rec": "#7dff9b", "sel": "#ffffff", "halo": "#050a06"},
+    "Plain": {"area": "#8ab4f8", "sub": "#7fb3a6", "artist": "#9aa0a8", "like": "#3ccf6e",
+              "rec": "#f28c28", "sel": "#ffffff", "halo": "#14161c"},
+}
+
 # Colours for the taste map: (other artists, cluster labels, recommendations, likes)
 MAP_COLORS = {
     "Vaporwave": ("#b967ff", "#f5e9ff", "#ff71ce", "#05ffa1"),
