@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.env
+data/*
+!data/.gitkeep
+!data/artists.sqlite
+!data/heldout.json
