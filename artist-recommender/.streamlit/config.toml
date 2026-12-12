@@ -1,0 +1,9 @@
+# Base colours and font. The retro looks (Vaporwave, Terminal) add their own styling
+# on top of this; switch looks in the app's sidebar under "Look".
+[theme]
+base = "dark"
+primaryColor = "#FF71CE"
+backgroundColor = "#14161C"
+secondaryBackgroundColor = "#1E212A"
+textColor = "#E8E6E3"
+font = "monospace"

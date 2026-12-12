@@ -4,4 +4,4 @@ scikit-learn>=1.4
 requests>=2.31
 python-dotenv>=1.0
 zstandard>=0.22
-streamlit>=1.36
+streamlit>=1.41

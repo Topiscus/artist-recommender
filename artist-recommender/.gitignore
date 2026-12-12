@@ -3,5 +3,7 @@ __pycache__/
 .env
 data/*
 !data/.gitkeep
+# The finished model and the saved taste map are shared, so other devices can skip the build:
 !data/artists.sqlite
+!data/artists.map.json
 !data/heldout.json

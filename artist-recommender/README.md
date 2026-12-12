@@ -43,9 +43,8 @@ streamlit run app.py
 ```
 
 The app opens in your browser. The demo uses 400 made-up artists in 10
-genres; each name shows its genre in brackets, e.g. `Paper Thunder (trip-hop)`.
-Like a few artists from one genre and check that the recommendations come
-from that genre.
+genres; each artist's genre is the first of its tags. Like a few artists
+from one genre and check that the recommendations come from that genre.
 
 Stop the app with **Ctrl+C** in the terminal.
 
@@ -114,20 +113,48 @@ streamlit run app.py
 
 ## 5. Using the app
 
-1. **Artists you like:** start typing a name and pick from the list.
-   Three to five artists give good results.
-2. **Artists you dislike** (optional): steers results away from them.
-3. The **recommendations** appear immediately. For each artist:
-   - **▶ YouTube** opens their official channel, or a YouTube search if none is known.
-   - **👍 / 👎** adds the artist to your likes or dislikes, and the list updates.
-4. **Sidebar:**
-   - **Popular ↔ niche:** move right for lesser-known artists.
-   - **Similarity ↔ variety:** move right for a more varied list.
-   - **Dislike strength:** how strongly dislikes count.
-   - **Your taste:** tags that your liked artists have in common.
-   - **Import from ListenBrainz:** fills your likes from your ListenBrainz top artists, if you have an account.
+**At the top:** the **search box** finds any artist and jumps to them on the
+map. Below it, add artists you like (and optionally some you don't).
+**🎲 Surprise me** picks a random popular artist and two close relatives to
+start from. Your picks are saved automatically and are still there next time.
 
----
+**🗺 Map** (the main screen): every dot is an artist, and artists that share
+listeners sit close together.
+- Your likes glow as **your territory**; highlighted dots around it are
+  **unexplored artists next to you**, also listed on the right.
+- **Click any dot** (or search) to open that artist in the side panel, with
+  YouTube, 👍 / 👎, and three artists that sound like them.
+- **Zoom levels:** the world view shows broad genre areas; clicking takes you
+  into an area with its sub-scenes, then to a neighbourhood with artist names.
+  **Zoom out**, **My territory** and **World** move between levels; you can
+  also drag to pan and scroll to zoom.
+- The map is laid out once, the first time you open the app (up to a minute),
+  and then saved.
+
+**🔎 Recommendations**: the full list, in three modes: **Safe bets**,
+**Deep cuts** (few listeners) and **Wildcards** (further afield). Steer it
+with **More of / Less of** tags, filter by country, decade or solo/band, and
+**⬇ Save list** as a text file. The 🗺 button on each artist shows them on the map.
+
+**🧭 Journey**: pick two artists and get a chain of artists that moves step
+by step from one sound to the other.
+
+**📤 Share your taste**: your listening identity (a title such as
+"Crate-digging trip hop explorer", how mainstream and eclectic your taste
+is, your era and where your artists come from) and a **shareable image**
+of your taste territory (1080 × 1350 PNG, in your chosen look) with a link
+back to the app. Set the link once in `.env` (`APP_URL=`) or type it in the
+Share tab.
+
+**Sidebar:** sliders for popular ↔ niche, similarity ↔ variety, dislike
+strength and list length, plus **Import from ListenBrainz** (fills your likes
+from your ListenBrainz top artists, if you have an account).
+
+**Look:** at the top of the sidebar, choose **Vaporwave** (neon sunset,
+pixel fonts, CRT scanlines), **Terminal** (green phosphor screen) or
+**Plain**. Your choice is remembered. The retro looks are defined in
+`src/theme.py`, so you can tweak their colours there. The pixel fonts load
+from Google Fonts; offline, a plain monospace font is used instead.
 
 ## 6. Check how good the model is (optional)
 
@@ -177,9 +204,13 @@ On the demo data: `python eval/evaluate.py --demo`
 | `src/listens.py` | Streams MLHD+ listening histories |
 | `src/embeddings.py` | The model: PPMI + SVD, tag vectors |
 | `src/recommend.py` | Scoring, popularity slider, variety |
-| `src/explain.py` | Taste profile and reasons |
+| `src/explain.py` | Tag weighting for profiles |
+| `src/features.py` | Discovery modes, steering, filters, identity card, journeys |
+| `src/atlas.py` | The taste map: layout, genre areas, zoom levels, labels |
+| `src/share.py` | The shareable taste-territory image |
 | `src/sources/listenbrainz.py` | ListenBrainz API: tags, links, popularity, import |
 | `app.py` | The browser interface |
+| `src/theme.py` | The Vaporwave and Terminal looks |
 | `eval/evaluate.py` | Quality test |
 
 ## Known limitation: the data ends around 2013
