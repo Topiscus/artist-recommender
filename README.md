@@ -9,10 +9,9 @@ The model is trained on open listening data: artists that the same people
 listen to end up close together. No audio is used, and no account or API key
 is needed.
 
-<!-- Screenshots: add your own images to a docs/ folder and uncomment these lines.
+Screenshots: add your own images to a docs/ folder and uncomment these lines.
 ![The taste map](docs/map.png)
 ![A shareable taste-territory image](docs/share.png)
--->
 
 **Features**
 - 🗺 **Taste map** of the catalogue, with genre areas, sub-scenes, zoom levels
