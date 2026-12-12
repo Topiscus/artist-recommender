@@ -1,21 +1,46 @@
 # 🎧 Artist recommender
 
-Pick artists you like (and some you don't), and get a list of artists you are
-likely to enjoy, each with a reason and a YouTube link. Recommendations come
-from a model trained on open ListenBrainz listening data. No audio is used.
+An explorable map of music artists. Tell it a few artists you like (and some
+you don't): it shows where your taste sits among thousands of artists,
+recommends artists next to you, explains why, and links you to them on
+YouTube. You can also download a shareable image of your "taste territory".
 
-All commands below are typed in the **VS Code terminal**, inside the project
-folder. Lines starting with `#` are comments; don't type those.
+The model is trained on open listening data: artists that the same people
+listen to end up close together. No audio is used, and no account or API key
+is needed.
+
+<!-- Screenshots: add your own images to a docs/ folder and uncomment these lines.
+![The taste map](docs/map.png)
+![A shareable taste-territory image](docs/share.png)
+-->
+
+**Features**
+- 🗺 **Taste map** of the catalogue, with genre areas, sub-scenes, zoom levels
+  and your own territory highlighted
+- 🔎 **Recommendations** in three modes (safe bets, deep cuts, wildcards),
+  steerable by tags and filterable by country, decade and solo/band
+- 🧭 **Journeys**: a chain of artists from one sound to another
+- 📤 **Your listening identity** and a shareable image of it
+- 🕹 Three looks: Vaporwave, Terminal and Plain
+
+> **Note:** the listening data was collected around 2013, so the model knows
+> artists that were active then, but not newer ones.
+
+All commands below are typed in a terminal inside the project folder (in VS
+Code: **Terminal → New Terminal**).
 
 ---
 
-## 1. One-time setup (about 5 minutes)
+## 1. Quick start (about 5 minutes)
 
-You need **Python 3.11–3.13** and **VS Code** with the Python extension.
+The repository includes a finished model, so there's nothing to train.
 
-1. Unzip the project and open the folder in VS Code (**File → Open Folder**).
-2. Open the terminal: **Terminal → New Terminal**.
-3. Create a virtual environment and install the packages:
+You need **Python 3.11–3.13**.
+
+1. Get the code: `git clone <this repository's URL>`, or on GitHub click
+   **Code → Download ZIP** and unzip it. Then open the folder in VS Code
+   (**File → Open Folder**).
+2. Create a virtual environment and install the packages:
 
 **Windows**
 ```
@@ -31,28 +56,108 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-When it works, the terminal line starts with `(.venv)`.
-
----
-
-## 2. Try the demo (1 minute, no internet needed)
-
+3. Start the app:
 ```
-python scripts/build.py demo
 streamlit run app.py
 ```
 
-The app opens in your browser. The demo uses 400 made-up artists in 10
-genres; each artist's genre is the first of its tags. Like a few artists
-from one genre and check that the recommendations come from that genre.
+It opens in your browser. The first start lays out the taste map if it isn't
+included yet (up to a minute, once). Stop the app with **Ctrl+C** in the terminal.
 
-Stop the app with **Ctrl+C** in the terminal.
+**Every time after that**, activate the environment and start the app:
+`.venv\Scripts\activate` (Windows) or `source .venv/bin/activate`
+(macOS/Linux), then `streamlit run app.py`.
+
+**Optional:** synthetic demo data that builds in a minute without internet:
+`python scripts/build.py demo`. Choose it in the sidebar under **Catalogue**.
 
 ---
 
-## 3. Build the real catalogue
+## 2. Using the app
 
-No account or API key is needed. Run these three commands, one at a time:
+**At the top:** the **search box** finds any artist and jumps to them on the
+map. Below it, add artists you like (and optionally some you don't).
+**🎲 Surprise me** picks a random popular artist and two close relatives to
+start from.
+
+**🗺 Map** (the main screen): every dot is an artist, and artists that share
+listeners sit close together.
+- Your likes glow as **your territory**; highlighted dots around it are
+  **unexplored artists next to you**, also listed on the right.
+- **Click any dot** (or search) to open that artist in the side panel, with
+  YouTube, 👍 / 👎, and three closely related artists.
+- **Zoom levels:** the world view shows broad genre areas; clicking takes you
+  into an area with its sub-scenes, then to a neighbourhood with artist names.
+  **Zoom out**, **My territory** and **World** move between levels; you can
+  also drag to pan and scroll to zoom.
+
+**🔎 Recommendations**: the full list, in three modes: **Safe bets**,
+**Deep cuts** (few listeners) and **Wildcards** (further afield). Steer it
+with **More of / Less of** tags, filter by country, decade or solo/band, and
+**⬇ Save list** as a text file. The 🗺 button on each artist shows them on the map.
+
+**🧭 Journey**: pick two artists and get a chain of artists that moves step
+by step from one to the other.
+
+**📤 Share your taste**: your listening identity (a title such as
+"Crate-digging trip hop explorer", how mainstream and eclectic your taste
+is, your era and where your artists come from) and a **shareable image**
+of your taste territory (1080 × 1350 PNG, in your chosen look) with a link
+back to the app. Set the link once as `APP_URL` (see Settings) or type it in
+the Share tab.
+
+**Sidebar:** the **Look** (Vaporwave, Terminal or Plain), sliders for popular
+↔ niche, similarity ↔ variety, dislike strength and list length, and
+**Import from ListenBrainz** (fills your likes from your ListenBrainz top
+artists, if you have an account).
+
+Running locally, your likes, dislikes and look are saved in
+`data/profile.json` and are still there next time. That file is personal and
+is never uploaded to GitHub.
+
+---
+
+## 3. Settings (optional)
+
+Copy `.env.example` to a file named `.env` and fill in what you need:
+
+| Setting | Purpose |
+|---|---|
+| `APP_URL` | The link printed on shared images, e.g. your repository or hosted app |
+| `SAVE_PICKS` | `true` (default) saves picks to `data/profile.json`; use `false` when several people share one running app |
+| `CONTACT` | Your email or website, sent to the ListenBrainz API so they know who is calling |
+| `LISTENBRAINZ_TOKEN` | Optional free token from listenbrainz.org/settings; may speed up `enrich` |
+
+---
+
+## 4. Host it online (Streamlit Community Cloud)
+
+Anyone can then use the app from a link, without installing anything.
+
+1. Make sure the repository on GitHub is public and contains
+   `data/artists.sqlite` (and ideally `data/artists.map.json`, so the map
+   doesn't need laying out after every restart).
+2. Go to https://share.streamlit.io, sign in with GitHub and click **Create app**.
+3. Choose this repository, the branch (usually `main`) and the file `app.py`.
+4. Open **Advanced settings**, pick Python **3.12**, and paste this into the
+   **Secrets** field (with your own app address):
+   ```toml
+   SAVE_PICKS = "false"
+   APP_URL = "your-app-name.streamlit.app"
+   ```
+   `SAVE_PICKS = "false"` is important: it keeps each visitor's picks in their
+   own browser session, so visitors don't see each other's likes.
+5. Click **Deploy**. Most apps are up within a few minutes.
+
+Anything the hosted app writes to disk (such as downloaded fonts) is
+temporary and disappears when it restarts; that's expected.
+
+---
+
+## 5. Rebuild the catalogue yourself (optional)
+
+Only needed to train on more listeners or to change the model. No account or
+API key is needed. This replaces `data/artists.sqlite`.
 
 ```
 python scripts/build.py download
@@ -62,112 +167,31 @@ python scripts/build.py enrich
 
 | Command | What it does | Time |
 |---|---|---|
-| `download` | Streams the listening histories of 5,000 real listeners from the MLHD+ dataset (roughly 2 GB read; only artist play counts are kept, about 20 MB on disk) | 10–40 minutes, depending on your connection |
+| `download` | Streams the listening histories of 5,000 listeners from the MLHD+ dataset (roughly 2 GB read; only artist play counts are kept, about 20 MB on disk) | 10–40 minutes, depending on your connection |
 | `train` | Learns the artist model from the listening histories | A few minutes |
 | `enrich` | Fetches artist names, tags, YouTube links and listener counts from the free ListenBrainz API. **Required**: artists have no names until this step. | Around 30 minutes per 10,000 artists |
 
 Tips:
-- `download` prints its progress. **Ctrl+C** stops it early and keeps the
-  listeners read so far, so you can train on fewer if it takes too long.
 - More listeners give a better model: `python scripts/build.py download --max-users 15000`
   (about three times the download).
-- `enrich` can also be stopped with **Ctrl+C** and continued later by running
-  it again. The app already works with the artists fetched so far; the rest
-  stay hidden until `enrich` has named them.
-- Faster first try: `python scripts/build.py enrich --limit 3000` names the
-  3,000 most-listened artists first.
+- **Ctrl+C** stops `download` early and keeps the listeners read so far. It
+  also stops `enrich` safely; run the same command again to continue.
+- After a rebuild, delete `data/artists.map.json` so the map is laid out again
+  for the new model.
 
-**Optional:** copy `.env.example` to a file named `.env` and add your email
-after `CONTACT=`. ListenBrainz appreciates knowing who uses its API. A free
-ListenBrainz token (from listenbrainz.org/settings) in the same file may
-speed up `enrich`.
+### Check how good the model is
 
-### Start the app
-
-```
-streamlit run app.py
-```
-
-If both the demo and the real catalogue exist, choose which one to use in
-the sidebar under **Catalogue**.
-
----
-
-## 4. Every time after that
-
-Open the project in VS Code, open a terminal, and run:
-
-**Windows**
-```
-.venv\Scripts\activate
-streamlit run app.py
-```
-
-**macOS / Linux**
-```
-source .venv/bin/activate
-streamlit run app.py
-```
-
----
-
-## 5. Using the app
-
-**At the top:** the **search box** finds any artist and jumps to them on the
-map. Below it, add artists you like (and optionally some you don't).
-**🎲 Surprise me** picks a random popular artist and two close relatives to
-start from. Your picks are saved automatically and are still there next time.
-
-**🗺 Map** (the main screen): every dot is an artist, and artists that share
-listeners sit close together.
-- Your likes glow as **your territory**; highlighted dots around it are
-  **unexplored artists next to you**, also listed on the right.
-- **Click any dot** (or search) to open that artist in the side panel, with
-  YouTube, 👍 / 👎, and three artists that sound like them.
-- **Zoom levels:** the world view shows broad genre areas; clicking takes you
-  into an area with its sub-scenes, then to a neighbourhood with artist names.
-  **Zoom out**, **My territory** and **World** move between levels; you can
-  also drag to pan and scroll to zoom.
-- The map is laid out once, the first time you open the app (up to a minute),
-  and then saved.
-
-**🔎 Recommendations**: the full list, in three modes: **Safe bets**,
-**Deep cuts** (few listeners) and **Wildcards** (further afield). Steer it
-with **More of / Less of** tags, filter by country, decade or solo/band, and
-**⬇ Save list** as a text file. The 🗺 button on each artist shows them on the map.
-
-**🧭 Journey**: pick two artists and get a chain of artists that moves step
-by step from one sound to the other.
-
-**📤 Share your taste**: your listening identity (a title such as
-"Crate-digging trip hop explorer", how mainstream and eclectic your taste
-is, your era and where your artists come from) and a **shareable image**
-of your taste territory (1080 × 1350 PNG, in your chosen look) with a link
-back to the app. Set the link once in `.env` (`APP_URL=`) or type it in the
-Share tab.
-
-**Sidebar:** sliders for popular ↔ niche, similarity ↔ variety, dislike
-strength and list length, plus **Import from ListenBrainz** (fills your likes
-from your ListenBrainz top artists, if you have an account).
-
-**Look:** at the top of the sidebar, choose **Vaporwave** (neon sunset,
-pixel fonts, CRT scanlines), **Terminal** (green phosphor screen) or
-**Plain**. Your choice is remembered. The retro looks are defined in
-`src/theme.py`, so you can tweak their colours there. The pixel fonts load
-from Google Fonts; offline, a plain monospace font is used instead.
-
-## 6. Check how good the model is (optional)
+A rebuild also sets aside 10% of listeners for testing (`data/heldout.json`,
+kept local and never published). Then run:
 
 ```
 python eval/evaluate.py
 ```
 
-This tests the model on listeners it never saw during training. Five of
-their artists are given as likes, and it checks how many of their other
-artists appear in the top 20. The model should clearly beat the
-*popularity* and *random* baselines.
-
-On the demo data: `python eval/evaluate.py --demo`
+Five of each test listener's artists are given as likes, and it checks how
+many of their other artists appear in the top 20. The model should clearly
+beat the *popularity* and *random* baselines. On the demo data:
+`python eval/evaluate.py --demo`.
 
 ---
 
@@ -175,58 +199,69 @@ On the demo data: `python eval/evaluate.py --demo`
 
 | Problem | Fix |
 |---|---|
-| `streamlit` or `python` is "not recognized" | Activate the environment first (section 4), or use `python3` instead of `python` on macOS. |
+| `streamlit` or `python` is "not recognized" | Activate the environment first, or use `python3` instead of `python` on macOS. |
 | Windows: "running scripts is disabled" when activating | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again. |
-| `download` stops with a connection error | Run it again; it streams from the start. Or train on what was read: Ctrl+C keeps the listeners read so far. |
 | The app says the artists have no names yet | Run `python scripts/build.py enrich`, then restart the app. |
+| `download` stops with a connection error | Run it again; it streams from the start. Or train on what was read: Ctrl+C keeps the listeners read so far. |
 | `train` says too few artists | Read more listeners (`download --max-users 10000`) or run `python scripts/build.py train --min-listeners 2` |
 | `enrich` prints "batch skipped" | The ListenBrainz API was busy. Run `enrich` again later; skipped batches are retried. |
 | The app shows old data after a rebuild | Stop it with Ctrl+C and start `streamlit run app.py` again. |
 
 ---
 
-## How it works (short version)
+## How it works
 
 1. **Listening data → model.** The training data is MLHD+, real listening
-   histories cleaned up by MetaBrainz. Artists that the same people listen to end up
-   close together. The model counts which artists co-occur in listeners'
-   histories, keeps the pairs that co-occur more than popularity alone would
-   explain (PPMI), and compresses this into 128 numbers per artist (SVD).
-2. **Tags.** MusicBrainz community tags (fetched through ListenBrainz) add a
-   second signal, which also places artists with little listening data.
-3. **Recommending.** Each artist is scored by its closeness to your nearest
-   liked artist, minus its closeness to your nearest disliked artist. The
-   list is then diversified.
+   histories prepared by MetaBrainz. The model counts which artists the same
+   listeners play, keeps the pairs that co-occur more than their popularity
+   alone would explain (PPMI), and compresses this into 128 numbers per
+   artist (truncated SVD), so that similar artists point in similar directions.
+2. **Tags.** MusicBrainz community tags add a second signal, which also
+   places artists with little listening data.
+3. **Recommending.** Each artist is scored by its similarity to your closest
+   liked artist, minus its similarity to your closest disliked artist; the
+   list is then diversified (maximal marginal relevance).
+4. **The map.** The most-listened artists are projected to 2D with t-SNE,
+   which keeps neighbourhoods faithful (nearby dots really do share listeners)
+   but not large distances. Genre areas and sub-scenes come from k-means
+   clustering of the full vectors, named after their most characteristic tags.
 
 | File | Role |
 |---|---|
+| `app.py` | The browser interface |
 | `scripts/build.py` | Download, train, enrich, demo |
 | `src/listens.py` | Streams MLHD+ listening histories |
 | `src/embeddings.py` | The model: PPMI + SVD, tag vectors |
 | `src/recommend.py` | Scoring, popularity slider, variety |
-| `src/explain.py` | Tag weighting for profiles |
 | `src/features.py` | Discovery modes, steering, filters, identity card, journeys |
 | `src/atlas.py` | The taste map: layout, genre areas, zoom levels, labels |
 | `src/share.py` | The shareable taste-territory image |
-| `src/sources/listenbrainz.py` | ListenBrainz API: tags, links, popularity, import |
-| `app.py` | The browser interface |
+| `src/explain.py` | Tag weighting for profiles |
 | `src/theme.py` | The Vaporwave and Terminal looks |
+| `src/sources/listenbrainz.py` | ListenBrainz API: names, tags, links, popularity, import |
 | `eval/evaluate.py` | Quality test |
 
-## Known limitation: the data ends around 2013
+## Known limitations
 
-The listening histories were collected around 2013, so the model knows
-artists that were active then, but not newer ones. Recent ListenBrainz data
-could fix this in a later version.
+- The listening data ends around 2013, so newer artists are missing.
+- 5,000 listeners cover popular and moderately known artists well; niche and
+  regional artists may be missing or weakly placed. The listeners lean towards
+  Western rock, indie and electronic music.
+- Similarity means "listened to by the same people", not "sounds alike".
 
-## Data and licences
+---
 
-- MLHD+ listening histories: published openly by MetaBrainz for research. Its
-  page states no explicit licence, so treat it as fine for personal, research
-  and portfolio use, and check with MetaBrainz before anything commercial.
-- ListenBrainz API and MusicBrainz core data: free to use, CC0 (public domain).
-- MusicBrainz tags: CC BY-NC-SA 3.0, so non-commercial use with attribution.
-- YouTube: links only.
+## Licence and credits
 
-Fine for personal and portfolio use. A commercial version would need to drop
-or replace the tags. No paid service or API key is involved.
+- **Code:** MIT licence, see [`LICENSE`](LICENSE).
+- **Data files** (`data/artists.sqlite`, `data/artists.map.json`):
+  CC BY-NC-SA 3.0, non-commercial use with attribution. See
+  [`data/LICENSE.md`](data/LICENSE.md) for what they contain and their sources.
+
+Thanks to the [MetaBrainz Foundation](https://metabrainz.org) for
+[MLHD+](https://wiki.musicbrainz.org/MLHD%2B) (based on the Music Listening
+Histories Dataset by Vigliensoni and Fujinaga),
+[MusicBrainz](https://musicbrainz.org) and [ListenBrainz](https://listenbrainz.org).
+Artist tags are MusicBrainz community data, licensed CC BY-NC-SA 3.0. This
+project is not affiliated with or endorsed by MetaBrainz. YouTube links point
+to the artists' own channels or YouTube searches; no media is included.

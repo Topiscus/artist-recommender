@@ -1,9 +1,11 @@
 .venv/
 __pycache__/
 .env
+.streamlit/secrets.toml
 data/*
 !data/.gitkeep
-# The finished model and the saved taste map are shared, so other devices can skip the build:
+!data/LICENSE.md
+# The finished model and its taste map are published (see data/LICENSE.md),
+# so visitors and hosted copies can skip the build:
 !data/artists.sqlite
 !data/artists.map.json
-!data/heldout.json
