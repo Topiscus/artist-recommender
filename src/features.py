@@ -11,7 +11,7 @@ from collections import Counter
 import numpy as np
 
 from .catalogue import Catalogue, normalise
-from .recommend import mmr_select, popularity_adjust, score_catalogue
+from .recommend import mmr_select, popularity_adjust, popularity_prior, score_catalogue
 
 
 # ------------------------------------------------------------ helpers --------
@@ -90,6 +90,7 @@ def discover(cat: Catalogue, liked: list[int], disliked: list[int], *, mode: str
              penalty: float, niche: float, variety: float, more: list[str], less: list[str],
              allowed: np.ndarray) -> list[int]:
     scores = score_catalogue(cat.M, liked, disliked, penalty)
+    scores = popularity_prior(scores, cat.popularity)
     scores = steer(cat, scores, more, less)
     exclude = set(liked) | set(disliked) | set(np.flatnonzero(~allowed).tolist())
     if mode == "Safe bets":

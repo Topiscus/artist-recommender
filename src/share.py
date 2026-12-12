@@ -120,15 +120,15 @@ def render(*, title: str, scores: list[tuple[str, str]], tags: list[str], top_ar
         d.ellipse((x - 14, yy - 14, x + 14, yy + 14), fill=s["accent"], outline=s["top"], width=3)
     taken = []
     f = term(34)
-    for name, ax, ay in area_labels:                    # (x, y) = top centre of the area
+    for name, ax, ay in area_labels:                    # (x, y) = centre of the area
         x, yy = to_px((ax, ay))
         w = d.textlength(name, font=f)
-        box = (max(mx0, min(x - w / 2, mx1 - w)), yy - 44)
+        box = (max(mx0, min(x - w / 2, mx1 - w)), yy - 18)
         rect = (box[0] - 6, box[1], box[0] + w + 6, box[1] + 36)
         if any(not (rect[2] < r[0] or rect[0] > r[2] or rect[3] < r[1] or rect[1] > r[3]) for r in taken):
             continue                                    # would overlap another label
         taken.append(rect)
-        d.text(box, name, font=f, fill=s["text"])
+        d.text(box, name, font=f, fill=s["text"], stroke_width=4, stroke_fill=s["bottom"])
 
     # --- scores
     by = my1 + 30

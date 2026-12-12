@@ -281,7 +281,8 @@ with st.sidebar:
     st.caption(f"{cat.size:,} artists" + (" · synthetic demo data" if cat.meta.get("demo") else ""))
     st.subheader("Settings")
     niche = st.slider("Popular ↔ niche", -1.0, 1.0, 0.0, 0.1,
-                      help="Left favours well-known artists, right favours lesser-known ones.")
+                      help="0 is the tested default balance. Left favours well-known artists, "
+                           "right favours lesser-known ones.")
     variety = st.slider("Similarity ↔ variety", 0.0, 0.6, 0.25, 0.05,
                         help="Higher values make the list more varied.")
     penalty = st.slider("Dislike strength", 0.0, 1.5, 0.5, 0.1,
@@ -528,8 +529,8 @@ with tab_share:
                          type="primary"):
                 with st.spinner("Drawing your taste territory..."):
                     top = sorted(liked, key=lambda k: -cat.popularity[k])
-                    labels = [(a["name"], float(atlas.xy[atlas.area == n][:, 0].mean()),
-                               float(atlas.xy[atlas.area == n][:, 1].max())) for n, a in enumerate(atlas.areas)]
+                    labels = [(a["name"], float(np.median(atlas.xy[atlas.area == n][:, 0])),
+                               float(np.median(atlas.xy[atlas.area == n][:, 1]))) for n, a in enumerate(atlas.areas)]
                     ss.share_png = render_share(
                         title=card["title"],
                         scores=[("Mainstream", f"{card['mainstream']:.0f}"), ("Eclectic", f"{card['eclectic']:.0f}"),

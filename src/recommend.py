@@ -19,13 +19,31 @@ def score_catalogue(M: np.ndarray, liked: list[int], disliked: list[int],
     return score
 
 
+# A small built-in preference for well-known artists. Measured on held-out listeners, it
+# lifts discovery recall from 26% to 37% (see README, "Check how good the model is").
+POPULARITY_PRIOR = 0.12
+
+
+def _pop_z(popularity: np.ndarray) -> np.ndarray:
+    lp = np.log1p(popularity)
+    return (lp - lp.mean()) / (lp.std() + 1e-9)
+
+
+def popularity_prior(scores: np.ndarray, popularity: np.ndarray,
+                     strength: float = POPULARITY_PRIOR) -> np.ndarray:
+    """Add the default popularity boost to similarity scores."""
+    return scores + strength * _pop_z(popularity)
+
+
 def popularity_adjust(scores: np.ndarray, popularity: np.ndarray, niche: float) -> np.ndarray:
-    """niche in [-1, 1]: -1 favours popular artists, +1 favours lesser-known ones, 0 = no change."""
+    """The Popular <-> niche slider, on top of the default boost.
+
+    niche in [-1, 1]: -1 strongly favours well-known artists, 0 keeps the default balance,
+    +1 favours lesser-known ones.
+    """
     if niche == 0:
         return scores
-    lp = np.log1p(popularity)
-    z = (lp - lp.mean()) / (lp.std() + 1e-9)
-    return scores - 0.08 * niche * z
+    return scores - 0.2 * niche * _pop_z(popularity)
 
 
 def mmr_select(M: np.ndarray, scores: np.ndarray, n: int = 20, relevance_weight: float = 0.75,

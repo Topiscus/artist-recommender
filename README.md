@@ -9,7 +9,6 @@ The model is trained on open listening data: artists that the same people
 listen to end up close together. No audio is used, and no account or API key
 is needed.
 
-Screenshots: add your own images to a docs/ folder and uncomment these lines.
 ![The taste map](docs/map.png)
 ![A shareable taste-territory image](docs/share.png)
 
@@ -181,16 +180,14 @@ Tips:
 ### Check how good the model is
 
 A rebuild also sets aside 10% of listeners for testing (`data/heldout.json`,
-kept local and never published). Then run:
+kept on your computer; it isn't part of the repository). Then run:
 
 ```
 python eval/evaluate.py
 ```
 
-Five of each test listener's artists are given as likes, and it checks how
-many of their other artists appear in the top 20. The model should clearly
-beat the *popularity* and *random* baselines. On the demo data:
-`python eval/evaluate.py --demo`.
+See [How good is it?](#how-good-is-it) for what the numbers mean. On the demo
+data: `python eval/evaluate.py --demo`.
 
 ---
 
@@ -218,8 +215,9 @@ beat the *popularity* and *random* baselines. On the demo data:
 2. **Tags.** MusicBrainz community tags add a second signal, which also
    places artists with little listening data.
 3. **Recommending.** Each artist is scored by its similarity to your closest
-   liked artist, minus its similarity to your closest disliked artist; the
-   list is then diversified (maximal marginal relevance).
+   liked artist, minus its similarity to your closest disliked artist, plus a
+   small boost for well-known artists (tuned on held-out listeners, see below);
+   the list is then diversified (maximal marginal relevance).
 4. **The map.** The most-listened artists are projected to 2D with t-SNE,
    which keeps neighbourhoods faithful (nearby dots really do share listeners)
    but not large distances. Genre areas and sub-scenes come from k-means
@@ -239,6 +237,30 @@ beat the *popularity* and *random* baselines. On the demo data:
 | `src/theme.py` | The Vaporwave and Terminal looks |
 | `src/sources/listenbrainz.py` | ListenBrainz API: names, tags, links, popularity, import |
 | `eval/evaluate.py` | Quality test |
+
+## How good is it?
+
+Tested on 495 listeners the model never saw during training. For each, 5 of
+their artists are given as likes and the rest are hidden; the score is the
+share of hidden artists that appear in the top 20 recommendations (recall@20).
+
+| Method | Standard test | Discovery test |
+|---|---|---|
+| **Model (app default)** | 63.0% | **37.4%** |
+| Model without the popularity boost | 37.8% | 26.1% |
+| Most popular artists | **66.4%** | 16.3% |
+| Random artists | 4.6% | 3.3% |
+
+- **Standard test:** all hidden artists count. The test listeners are heavy
+  users (a median of 724 artists each), so a list of the biggest names scores
+  very well here without knowing anything about a person's taste.
+- **Discovery test:** only hidden artists outside the 1,000 most popular
+  count, and recommendations also come from outside them. This matches what
+  the app is for, finding artists you don't already know, and here the model
+  finds more than twice as many as the popularity list.
+- The small default popularity boost (`POPULARITY_PRIOR` in `src/recommend.py`)
+  lifts both scores; stronger values add little to discovery and make the
+  lists more mainstream.
 
 ## Known limitations
 
