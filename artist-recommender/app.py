@@ -19,6 +19,23 @@ from src.theme import LABEL_COLORS, MAP_COLORS, PALETTES, banner, css
 st.set_page_config(page_title="Artist recommender", page_icon="🎧", layout="wide")
 ss = st.session_state
 PROFILE = DATA / "profile.json"
+
+
+def setting(name: str, default: str = "") -> str:
+    """A setting from Streamlit secrets (hosted) or the environment / .env file (local)."""
+    try:
+        if name in st.secrets:
+            return str(st.secrets[name])
+    except Exception:                       # no secrets file: normal when running locally
+        pass
+    from dotenv import load_dotenv
+    load_dotenv()
+    return os.getenv(name, default)
+
+
+# Locally, likes and the chosen look are saved to data/profile.json. On a shared, hosted
+# app set SAVE_PICKS = "false": each visitor's picks then stay in their own browser session.
+SAVE_PICKS = setting("SAVE_PICKS", "true").strip().lower() not in ("false", "0", "no")
 THEMES = ["Vaporwave", "Terminal", "Plain"]
 
 
@@ -54,6 +71,8 @@ def get_atlas(path: str, mtime: float):
 
 
 def saved_theme() -> str:
+    if not SAVE_PICKS:
+        return ss.get("theme_choice", "Vaporwave")
     try:
         t = json.loads(PROFILE.read_text()).get("_settings", {}).get("theme")
     except (OSError, ValueError):
@@ -92,6 +111,8 @@ if atlas is None:
 
 # ================================================================== saved picks
 def read_profiles() -> dict:
+    if not SAVE_PICKS:
+        return {}
     try:
         return json.loads(PROFILE.read_text())
     except (OSError, ValueError):
@@ -99,6 +120,9 @@ def read_profiles() -> dict:
 
 
 def save_picks() -> None:
+    ss.theme_choice = theme
+    if not SAVE_PICKS:
+        return
     profiles = read_profiles()
     profiles[Path(DB).name] = {k: [cat.mbids[by_label[l]] for l in ss[k] if l in by_label]
                                for k in ("likes", "dislikes")}
@@ -268,7 +292,11 @@ with st.sidebar:
         st.button("Import my top artists", on_click=import_listenbrainz)
         if ss.get("import_msg"):
             st.caption(ss.import_msg)
-    st.caption("Your likes, dislikes and look are saved automatically on this computer.")
+    st.caption("Your likes, dislikes and look are saved automatically on this computer." if SAVE_PICKS
+               else "Your picks are kept for this browser session only.")
+    st.caption("Data: listening histories from [MLHD+](https://wiki.musicbrainz.org/MLHD%2B), artist data and "
+               "tags from [MusicBrainz](https://musicbrainz.org) via [ListenBrainz](https://listenbrainz.org) "
+               "(tags CC BY-NC-SA 3.0). Not affiliated with MetaBrainz.")
 
 
 # ================================================================== header ===
@@ -492,9 +520,9 @@ with tab_share:
             st.markdown("#### Share it")
             st.caption("Creates an image of your taste territory: your title, scores, tags, top artists and "
                        "where you sit on the map, with a link back to this app.")
-            url = st.text_input("Link shown on the image", value=os.getenv("APP_URL", ""),
+            url = st.text_input("Link shown on the image", value=setting("APP_URL"),
                                 placeholder="e.g. github.com/your-name/artist-recommender",
-                                help="Set APP_URL in .env to make this the default.")
+                                help="Set APP_URL in .env (or in the hosted app's secrets) to make this the default.")
             signature = (tuple(liked), theme, url)
             if st.button("🖼 Create my image" if ss.get("share_sig") != signature else "🔄 Refresh image",
                          type="primary"):

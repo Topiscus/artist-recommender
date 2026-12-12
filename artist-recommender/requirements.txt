@@ -1,7 +1,9 @@
-numpy>=1.26
-scipy>=1.11
-scikit-learn>=1.4
-requests>=2.31
-python-dotenv>=1.0
-zstandard>=0.22
-streamlit>=1.41
+# Version ranges tested with this project. The upper limits avoid surprise breakage
+# from future major versions (the retro looks depend on Streamlit's internal page structure).
+numpy>=1.26,<3
+scipy>=1.11,<2
+scikit-learn>=1.4,<2
+requests>=2.31,<3
+python-dotenv>=1.0,<2
+zstandard>=0.22,<1
+streamlit>=1.41,<2

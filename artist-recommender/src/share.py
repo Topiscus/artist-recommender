@@ -167,5 +167,5 @@ def render(*, title: str, scores: list[tuple[str, str]], tags: list[str], top_ar
         img = Image.alpha_composite(img, lines)
 
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "PNG", optimize=True)
+    img.convert("RGB").save(buf, "PNG")
     return buf.getvalue()
