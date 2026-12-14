@@ -1,0 +1,3 @@
+# Test tools (install in the project virtual environment, then run: rfbrowser init)
+robotframework>=7.4,<8
+robotframework-browser>=19

@@ -9,3 +9,6 @@ data/*
 # so visitors and hosted copies can skip the build:
 !data/artists.sqlite
 !data/artists.map.json
+results/
+submission/
+playwright-log.txt
