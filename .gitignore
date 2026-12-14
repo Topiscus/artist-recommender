@@ -9,6 +9,7 @@ data/*
 # so visitors and hosted copies can skip the build:
 !data/artists.sqlite
 !data/artists.map.json
+# Test runs: generated results and the collected test report (they contain local details)
 results/
-submission/
+test-report/
 playwright-log.txt

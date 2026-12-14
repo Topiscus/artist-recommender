@@ -1,9 +1,9 @@
-"""Collect the Robot Framework results into one submission folder, ready to zip.
+"""Collect the Robot Framework results into one shareable folder, ready to zip.
 
 Run from the project folder after a test run:
     python tests/collect_results.py
 
-Creates  submission/  with the script, output.xml, log.html, report.html,
+Creates  test-report/  with the script, output.xml, log.html, report.html,
 the screenshots (in browser/screenshot, where log.html expects them), and the videos renamed after the test that recorded them.
 """
 from pathlib import Path
@@ -20,7 +20,7 @@ from robot.api import ExecutionResult
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
-OUT = ROOT / "submission"
+OUT = ROOT / "test-report"
 
 
 def safe(name: str) -> str:
@@ -145,7 +145,6 @@ def main() -> None:
     print(f"Collected into {OUT}")
     print(f"  tests: {stats.passed} passed, {stats.failed} failed, {stats.skipped} skipped")
     print(f"  screenshots: {len(shots)} (in browser/screenshot)   videos: {named} of {len(all_videos)}")
-    print("Add your Harjoitus_3_raportti.txt to the folder, then zip it.")
 
 
 if __name__ == "__main__":
